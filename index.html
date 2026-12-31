@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Luyện giọng Anh-Anh</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#faf7f2;color:#1d1d1f;min-height:100vh;display:flex;flex-direction:column}
+header{background:#c4122f;color:#fff;padding:28px 20px}header h1{margin:0;font-size:1.6rem;letter-spacing:.02em}header p{margin:6px 0 0;opacity:.9}
+main{flex:1;display:flex;justify-content:center;padding:32px 16px}
+form{background:#fff;border:1px solid #e6e0d6;border-radius:14px;padding:24px;width:100%;max-width:380px;display:flex;flex-direction:column;gap:12px;align-self:flex-start}
+label{font-weight:600}input[type=text]{font-size:1.2rem;padding:12px;border:1px solid #c9c1b4;border-radius:10px;text-transform:uppercase;letter-spacing:.1em}
+button{font-size:1rem;padding:12px;border:0;border-radius:10px;background:#c4122f;color:#fff;font-weight:600;cursor:pointer}button:disabled{opacity:.6}
+.row{display:flex;gap:8px;align-items:center;font-size:.95rem}.msg{min-height:1.4em;color:#9a1026}.note{font-size:.85rem;color:#6b6b6b}
+</style></head><body>
+<header><h1>Luyện giọng Anh-Anh cho người Việt</h1><p>TS. Nguyễn Phương Bảo Trân · Khoa Ngoại ngữ, Trường Đại học Cần Thơ</p></header>
+<main><form id="f" autocomplete="off"><label for="ma">Nhập mã truy cập</label>
+<input type="text" id="ma" maxlength="40" required>
+<div class="row"><input type="checkbox" id="nho" checked><label for="nho" style="font-weight:400">Ghi nhớ mã trên máy này</label></div>
+<button id="b" type="submit">Vào học</button><div class="msg" id="m" aria-live="polite"></div>
+<p class="note">Mã do giảng viên cấp. Nếu chưa có mã, bạn liên hệ cô Trân.</p></form></main>
+<script>
+const U='https://iyhxpcsoyyjcnllrsufz.supabase.co',K='sb_publishable_JOislSlr6yDYvz3BIFNtjQ_u-3OCdxr',S='gaa_ma';
+const $=id=>document.getElementById(id),m=$('m'),b=$('b');
+async function open_(ma){
+  b.disabled=true;m.style.color='#444';m.textContent='Đang kiểm tra mã…';
+  let key;
+  try{const r=await fetch(U+'/rest/v1/rpc/gaa_mo_app',{method:'POST',headers:{apikey:K,Authorization:'Bearer '+K,'Content-Type':'application/json'},body:JSON.stringify({ma})});
+    if(!r.ok)throw 0;key=await r.json();}
+  catch(e){m.style.color='';m.textContent='Chưa kết nối được. Bạn kiểm tra mạng rồi thử lại nhé.';b.disabled=false;return false}
+  if(!key){try{localStorage.removeItem(S)}catch(e){}m.style.color='';m.textContent='Mã không đúng hoặc đã hết hạn.';b.disabled=false;return false}
+  try{m.textContent='Đang mở bài học…';
+    const raw=Uint8Array.from(atob((await (await fetch('app.enc',{cache:'no-cache'})).text()).trim()),c=>c.charCodeAt(0));
+    const kb=new Uint8Array(key.match(/../g).map(h=>parseInt(h,16)));
+    const ck=await crypto.subtle.importKey('raw',kb,'AES-GCM',false,['decrypt']);
+    const html=new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:raw.slice(0,12)},ck,raw.slice(12)));
+    if($('nho').checked){try{localStorage.setItem(S,ma)}catch(e){}}
+    document.open();document.write(html);document.close();return true}
+  catch(e){m.style.color='';m.textContent='Không mở được bài học. Bạn tải lại trang thử nhé.';b.disabled=false;return false}
+}
+$('f').onsubmit=e=>{e.preventDefault();const ma=$('ma').value.trim().toUpperCase();if(ma)open_(ma)};
+let saved=null;try{saved=localStorage.getItem(S)}catch(e){}
+if(saved){$('ma').value=saved;open_(saved)}
+</script></body></html>
