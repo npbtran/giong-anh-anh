@@ -22,6 +22,7 @@ button.pri{background:#c4122f;color:#fff}button:disabled{opacity:.5}
 <main>
 <div class="box" id="login"><h2>Mã giáo viên</h2><form id="lf" class="row" autocomplete="off"><div><input type="password" id="gv" required style="width:100%"></div><div style="flex:0"><button class="pri">Vào trang quản lý</button></div></form><div class="msg err" id="lm"></div></div>
 <div id="app" hidden>
+<div class="box"><h2>Xác nhận email khi đăng nhập</h2><p style="margin:0 0 6px">Khi bật, học viên vào app trên một máy mới sẽ nhận mã 6 số qua email và phải nhập mã đó. Máy đã xác nhận thì không hỏi lại.</p><p style="margin:0">Trạng thái: <b id="evS">…</b> <button id="evB" disabled>…</button></p><div class="msg" id="evM"></div></div>
 <div class="box"><h2>Cấp mã mới</h2>
 <form id="nf" class="row" autocomplete="off">
 <div><label for="nLabel">Tên học viên hoặc ghi chú</label><input id="nLabel" maxlength="80" required style="width:100%" placeholder="Nguyễn Văn A, lớp IELTS tối T3"></div>
@@ -69,7 +70,10 @@ $('nf').onsubmit=async e=>{e.preventDefault();const o=$('nOut');o.textContent='�
 async function stats(){const s=await rpc('gaa_xem_thong_ke',{ma:GV});if(!s){$('st').textContent='Chưa tải được.';return}
  $('st').innerHTML=`<div class="stats"><div class="stat"><b>${s.tong}</b>tổng lượt</div><div class="stat"><b>${s.hom_nay}</b>hôm nay</div><div class="stat"><b>${s.bay_ngay}</b>7 ngày qua</div><div class="stat"><b>${s.so_gop_y}</b>góp ý</div></div>`+
  (s.gop_y||[]).map(f=>`<div class="fb"><b>${f.diem?'★'.repeat(f.diem):''}</b> ${f.bai?'Bài '+esc(f.bai)+' · ':''}${esc(f.ten)||'Ẩn danh'} · ${vnTime(f.luc)}<br>${esc(f.noi_dung)}</div>`).join('')}
-async function enter(v){$('lm').textContent='';GV=v;try{await load();sessionStorage.setItem('gaa_gv',v);$('login').hidden=true;$('app').hidden=false;stats()}catch(x){GV='';sessionStorage.removeItem('gaa_gv');$('lm').textContent=x==='gv'?'Mã giáo viên không đúng.':'Chưa kết nối được, thử lại sau.'}}
+let EV='off';
+async function ev(bat){try{EV=await rpc('gaa_gv_xac_nhan_email',{ma_gv:GV,bat});$('evS').textContent=EV==='on'?'Đang bật':'Đang tắt';$('evB').textContent=EV==='on'?'Tắt xác nhận email':'Bật xác nhận email';$('evB').disabled=false;$('evM').textContent=''}catch(x){$('evM').className='msg err';$('evM').textContent='Chưa đổi được, thử lại sau.'}}
+$('evB').onclick=()=>{$('evB').disabled=true;ev(EV!=='on')};
+async function enter(v){$('lm').textContent='';GV=v;try{await load();sessionStorage.setItem('gaa_gv',v);$('login').hidden=true;$('app').hidden=false;stats();ev(null)}catch(x){GV='';sessionStorage.removeItem('gaa_gv');$('lm').textContent=x==='gv'?'Mã giáo viên không đúng.':'Chưa kết nối được, thử lại sau.'}}
 $('lf').onsubmit=e=>{e.preventDefault();enter($('gv').value.trim())};
 const sv=sessionStorage.getItem('gaa_gv');if(sv)enter(sv);
 </script></body></html>
