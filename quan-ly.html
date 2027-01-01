@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Quản lý app Luyện giọng Anh-Anh</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#faf7f2;color:#1d1d1f}
+header{background:#c4122f;color:#fff;padding:22px 20px}header h1{margin:0;font-size:1.4rem}header p{margin:4px 0 0;opacity:.9}
+main{max-width:980px;margin:0 auto;padding:20px 14px 60px}
+.box{background:#fff;border:1px solid #e6e0d6;border-radius:14px;padding:18px;margin:0 0 16px}
+h2{margin:0 0 10px;font-size:1.15rem}label{font-weight:600;display:block;margin:8px 0 4px}
+input,select{font-size:1rem;padding:9px 10px;border:1px solid #c9c1b4;border-radius:9px;max-width:100%}
+button{font-size:.95rem;padding:9px 14px;border:1px solid #c4122f;border-radius:9px;background:#fff;color:#c4122f;font-weight:600;cursor:pointer;margin:4px 4px 0 0}
+button.pri{background:#c4122f;color:#fff}button:disabled{opacity:.5}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}.row>div{flex:1;min-width:160px}
+.msg{min-height:1.3em;margin-top:8px}.err{color:#9a1026}.ok{color:#1a6b34}
+.code{border:1px solid #e6e0d6;border-radius:12px;padding:12px;margin:10px 0;background:#fff}
+.code.off{background:#f1eeea;color:#777}.big{font-family:ui-monospace,Menlo,monospace;font-size:1.15rem;font-weight:700;letter-spacing:.06em}
+.meta{font-size:.9rem;color:#555;margin:4px 0}.tag{display:inline-block;font-size:.8rem;padding:2px 8px;border-radius:99px;background:#eee;margin-left:6px}
+.stats{display:flex;gap:10px;flex-wrap:wrap}.stat{flex:1;min-width:120px;background:#faf7f2;border-radius:10px;padding:10px;text-align:center}.stat b{display:block;font-size:1.5rem}
+.fb{border-top:1px solid #eee;padding:8px 0;font-size:.95rem}pre{white-space:pre-wrap;background:#faf7f2;padding:10px;border-radius:8px;font-family:inherit}
+</style></head><body>
+<header><h1>Quản lý app Luyện giọng Anh-Anh</h1><p>Trang dành cho giáo viên: cấp mã, đặt hạn, khoá mã, xem góp ý.</p></header>
+<main>
+<div class="box" id="login"><h2>Mã giáo viên</h2><form id="lf" class="row" autocomplete="off"><div><input type="password" id="gv" required style="width:100%"></div><div style="flex:0"><button class="pri">Vào trang quản lý</button></div></form><div class="msg err" id="lm"></div></div>
+<div id="app" hidden>
+<div class="box"><h2>Cấp mã mới</h2>
+<form id="nf" class="row" autocomplete="off">
+<div><label for="nLabel">Tên học viên hoặc ghi chú</label><input id="nLabel" maxlength="80" required style="width:100%" placeholder="Nguyễn Văn A, lớp IELTS tối T3"></div>
+<div><label for="nExp">Hạn dùng (để trống = không hết hạn)</label><input type="date" id="nExp" style="width:100%"></div>
+<div style="max-width:130px"><label for="nDev">Số máy</label><select id="nDev"><option>1</option><option selected>2</option><option>3</option></select></div>
+<div style="flex:0"><button class="pri">Tạo mã</button></div></form>
+<div id="nOut"></div></div>
+<div class="box"><h2>Các mã đã cấp <span id="cnt" class="tag"></span></h2><div class="row"><div><input id="q" placeholder="Tìm theo tên, mã hoặc email" style="width:100%"></div></div><div id="list"></div></div>
+<div class="box"><h2>Lượt truy cập và góp ý</h2><div id="st">Đang tải…</div></div>
+</div>
+</main>
+<script>
+const U='https://iyhxpcsoyyjcnllrsufz.supabase.co',K='sb_publishable_JOislSlr6yDYvz3BIFNtjQ_u-3OCdxr',LINK='https://npbtran.github.io/giong-anh-anh/';
+const $=id=>document.getElementById(id);let GV='',CODES=[];
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const rpc=(fn,b)=>fetch(U+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:K,Authorization:'Bearer '+K,'Content-Type':'application/json'},body:JSON.stringify(b)}).then(r=>{if(!r.ok)throw r.status;return r.json()});
+const vnDate=t=>t?new Date(t).toLocaleDateString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}):'';
+const vnTime=t=>t?new Date(t).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit',year:'numeric'}):'chưa dùng';
+const isoDay=t=>{if(!t)return'';const d=new Date(new Date(t).toLocaleString('en-US',{timeZone:'Asia/Ho_Chi_Minh'}));return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const endOfDay=d=>d?d+'T23:59:59+07:00':null;
+const msgFor=c=>`Chào bạn, đây là link và mã vào app Luyện giọng Anh-Anh:\nLink: ${LINK}\nMã: ${c}\nLần đầu vào, bạn nhập mã và email của bạn. Mã chỉ dùng cho bạn, trên tối đa 2 máy. Bạn mở link bằng Chrome hoặc Safari, không mở trong Zalo.`;
+async function load(){const d=await rpc('gaa_gv_ds_ma',{ma_gv:GV});if(d==null)throw 'gv';CODES=d;draw()}
+function draw(){const q=$('q').value.trim().toLowerCase();const xs=CODES.filter(c=>!q||[c.label,c.code,c.email].join(' ').toLowerCase().includes(q)).slice().reverse();
+ $('cnt').textContent=CODES.length+' mã';
+ $('list').innerHTML=xs.map(c=>{const exp=c.expires_at&&new Date(c.expires_at)<=new Date();const off=!c.active||exp;
+ return `<div class="code${off?' off':''}" data-c="${esc(c.code)}"><div><span class="big">${esc(c.code)}</span><span class="tag">${!c.active?'Đã khoá':exp?'Hết hạn':'Đang dùng'}</span></div>
+ <div class="meta"><b>${esc(c.label)||'(chưa ghi tên)'}</b> · Email: ${esc(c.email)||'chưa gắn'} · Máy: ${c.so_may}/${c.max_devices} · Lần dùng gần nhất: ${vnTime(c.last_used_at)} (${c.use_count} lần)</div>
+ <div class="row" style="margin-top:6px"><div style="max-width:190px"><label>Hạn dùng</label><input type="date" value="${isoDay(c.expires_at)}" data-f="exp"></div>
+ <div><button data-a="exp">Lưu hạn</button><button data-a="noexp">Bỏ hạn</button><button data-a="${c.active?'lock':'unlock'}">${c.active?'Khoá mã':'Mở khoá'}</button>${c.so_may?'<button data-a="dev">Cho đổi máy</button>':''}${c.email?'<button data-a="mail">Bỏ email</button>':''}<button data-a="copy">Chép tin nhắn</button></div></div>
+ <div class="msg" data-m></div></div>`}).join('')||'<p>Không có mã nào.</p>'}
+$('q').oninput=draw;
+$('list').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const box=b.closest('[data-c]'),code=box.dataset.c,m=box.querySelector('[data-m]');
+ const a=b.dataset.a;if(a==='copy'){try{await navigator.clipboard.writeText(msgFor(code));m.className='msg ok';m.textContent='Đã chép tin nhắn gửi học viên.'}catch(x){m.innerHTML='<pre>'+esc(msgFor(code))+'</pre>'}return}
+ const p={ma_gv:GV,ma:code,nhan:null,con_dung:null,het_han:null,xoa_han:false,so_may:null,mo_lai_may:false,bo_email:false};
+ if(a==='exp'){const v=box.querySelector('[data-f=exp]').value;if(!v){m.className='msg err';m.textContent='Chọn ngày trước khi lưu.';return}p.het_han=endOfDay(v)}
+ if(a==='noexp')p.xoa_han=true;if(a==='lock')p.con_dung=false;if(a==='unlock')p.con_dung=true;
+ if(a==='dev'){if(!confirm('Xoá các máy đã gắn với mã '+code+'? Học viên sẽ phải nhập lại mã trên máy mới.'))return;p.mo_lai_may=true}
+ if(a==='mail'){if(!confirm('Bỏ email đang gắn với mã '+code+'? Lần vào tới, email mới sẽ được gắn.'))return;p.bo_email=true}
+ b.disabled=true;try{const ok=await rpc('gaa_gv_sua_ma',p);if(!ok)throw 0;await load()}catch(x){m.className='msg err';m.textContent='Chưa lưu được, thử lại sau.';b.disabled=false}};
+$('nf').onsubmit=async e=>{e.preventDefault();const o=$('nOut');o.textContent='Đang tạo…';
+ try{const c=await rpc('gaa_gv_tao_ma',{ma_gv:GV,nhan:$('nLabel').value.trim(),het_han:endOfDay($('nExp').value),so_may:+$('nDev').value});if(!c)throw 0;
+ o.innerHTML=`<p class="ok">Đã tạo mã <span class="big">${esc(c)}</span>. Tin nhắn gửi học viên:</p><pre>${esc(msgFor(c))}</pre><button id="cp">Chép tin nhắn</button>`;
+ $('cp').onclick=()=>navigator.clipboard.writeText(msgFor(c)).then(()=>$('cp').textContent='Đã chép');$('nLabel').value='';$('nExp').value='';await load()}
+ catch(x){o.innerHTML='<p class="err">Chưa tạo được mã, thử lại sau.</p>'}};
+async function stats(){const s=await rpc('gaa_xem_thong_ke',{ma:GV});if(!s){$('st').textContent='Chưa tải được.';return}
+ $('st').innerHTML=`<div class="stats"><div class="stat"><b>${s.tong}</b>tổng lượt</div><div class="stat"><b>${s.hom_nay}</b>hôm nay</div><div class="stat"><b>${s.bay_ngay}</b>7 ngày qua</div><div class="stat"><b>${s.so_gop_y}</b>góp ý</div></div>`+
+ (s.gop_y||[]).map(f=>`<div class="fb"><b>${f.diem?'★'.repeat(f.diem):''}</b> ${f.bai?'Bài '+esc(f.bai)+' · ':''}${esc(f.ten)||'Ẩn danh'} · ${vnTime(f.luc)}<br>${esc(f.noi_dung)}</div>`).join('')}
+async function enter(v){$('lm').textContent='';GV=v;try{await load();sessionStorage.setItem('gaa_gv',v);$('login').hidden=true;$('app').hidden=false;stats()}catch(x){GV='';sessionStorage.removeItem('gaa_gv');$('lm').textContent=x==='gv'?'Mã giáo viên không đúng.':'Chưa kết nối được, thử lại sau.'}}
+$('lf').onsubmit=e=>{e.preventDefault();enter($('gv').value.trim())};
+const sv=sessionStorage.getItem('gaa_gv');if(sv)enter(sv);
+</script></body></html>

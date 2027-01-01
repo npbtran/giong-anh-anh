@@ -6,36 +6,42 @@
 header{background:#c4122f;color:#fff;padding:28px 20px}header h1{margin:0;font-size:1.6rem;letter-spacing:.02em}header p{margin:6px 0 0;opacity:.9}
 main{flex:1;display:flex;justify-content:center;padding:32px 16px}
 form{background:#fff;border:1px solid #e6e0d6;border-radius:14px;padding:24px;width:100%;max-width:380px;display:flex;flex-direction:column;gap:12px;align-self:flex-start}
-label{font-weight:600}input[type=text]{font-size:1.2rem;padding:12px;border:1px solid #c9c1b4;border-radius:10px;text-transform:uppercase;letter-spacing:.1em}
+label{font-weight:600}input[type=text],input[type=email]{font-size:1.2rem;padding:12px;border:1px solid #c9c1b4;border-radius:10px;text-transform:uppercase;letter-spacing:.1em}
 button{font-size:1rem;padding:12px;border:0;border-radius:10px;background:#c4122f;color:#fff;font-weight:600;cursor:pointer}button:disabled{opacity:.6}
 .row{display:flex;gap:8px;align-items:center;font-size:.95rem}.msg{min-height:1.4em;color:#9a1026}.note{font-size:.85rem;color:#6b6b6b}
 </style></head><body>
 <header><h1>Luyện giọng Anh-Anh cho người Việt</h1><p>TS. Nguyễn Phương Bảo Trân · Khoa Ngoại ngữ, Trường Đại học Cần Thơ</p></header>
-<main><form id="f" autocomplete="off"><label for="ma">Nhập mã truy cập</label>
+<main><form id="f" autocomplete="off"><label for="ma">Mã truy cập</label>
 <input type="text" id="ma" maxlength="40" required>
+<label for="em">Email của bạn</label>
+<input type="email" id="em" maxlength="120" required placeholder="ten@gmail.com" style="text-transform:none;letter-spacing:0">
 <div class="row"><input type="checkbox" id="nho" checked><label for="nho" style="font-weight:400">Ghi nhớ mã trên máy này</label></div>
 <button id="b" type="submit">Vào học</button><div class="msg" id="m" aria-live="polite"></div>
-<p class="note">Mã do giảng viên cấp. Nếu chưa có mã, bạn liên hệ cô Trân.</p></form></main>
+<p class="note">Mã do giảng viên cấp, dùng cho một người. Lần đầu vào, email bạn nhập sẽ được gắn với mã; mỗi mã mở được trên tối đa 2 máy. Cần hỗ trợ, bạn liên hệ cô Trân.</p></form></main>
 <script>
-const U='https://iyhxpcsoyyjcnllrsufz.supabase.co',K='sb_publishable_JOislSlr6yDYvz3BIFNtjQ_u-3OCdxr',S='gaa_ma';
+const U='https://iyhxpcsoyyjcnllrsufz.supabase.co',K='sb_publishable_JOislSlr6yDYvz3BIFNtjQ_u-3OCdxr',S='gaa_ma',SE='gaa_em',SD='gaa_dev';
 const $=id=>document.getElementById(id),m=$('m'),b=$('b');
-async function open_(ma){
+const ls={g:k=>{try{return localStorage.getItem(k)}catch(e){return null}},s:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},r:k=>{try{localStorage.removeItem(k)}catch(e){}}};
+let dev=ls.g(SD);if(!dev){dev=(crypto.randomUUID?crypto.randomUUID():String(Math.random()).slice(2)+Date.now()).replace(/-/g,'');ls.s(SD,dev)}
+const ERR={ma:'Mã không đúng hoặc đã bị khoá.',het_han:'Mã đã hết hạn. Bạn liên hệ cô Trân để gia hạn.',email:'Email không khớp với email đã gắn với mã này.',email_sai:'Bạn nhập email chưa đúng dạng.',may:'Mã này đã được dùng trên 2 máy. Bạn liên hệ cô Trân nếu cần đổi máy.'};
+const bad=t=>{m.style.color='';m.textContent=t;b.disabled=false;return false};
+async function open_(ma,em){
   b.disabled=true;m.style.color='#444';m.textContent='Đang kiểm tra mã…';
-  let key;
-  try{const r=await fetch(U+'/rest/v1/rpc/gaa_mo_app',{method:'POST',headers:{apikey:K,Authorization:'Bearer '+K,'Content-Type':'application/json'},body:JSON.stringify({ma})});
-    if(!r.ok)throw 0;key=await r.json();}
-  catch(e){m.style.color='';m.textContent='Chưa kết nối được. Bạn kiểm tra mạng rồi thử lại nhé.';b.disabled=false;return false}
-  if(!key){try{localStorage.removeItem(S)}catch(e){}m.style.color='';m.textContent='Mã không đúng hoặc đã hết hạn.';b.disabled=false;return false}
+  let r;
+  try{const x=await fetch(U+'/rest/v1/rpc/gaa_mo_app',{method:'POST',headers:{apikey:K,Authorization:'Bearer '+K,'Content-Type':'application/json'},body:JSON.stringify({ma,email:em,dev})});
+    if(!x.ok)throw 0;r=await x.json();}
+  catch(e){return bad('Chưa kết nối được. Bạn kiểm tra mạng rồi thử lại nhé.')}
+  if(!r||!r.ok){if(r&&r.err!=='email_sai'){ls.r(S)}return bad(ERR[r&&r.err]||ERR.ma)}
   try{m.textContent='Đang mở bài học…';
     const raw=Uint8Array.from(atob((await (await fetch('app.enc',{cache:'no-cache'})).text()).trim()),c=>c.charCodeAt(0));
-    const kb=new Uint8Array(key.match(/../g).map(h=>parseInt(h,16)));
+    const kb=new Uint8Array(r.key.match(/../g).map(h=>parseInt(h,16)));
     const ck=await crypto.subtle.importKey('raw',kb,'AES-GCM',false,['decrypt']);
     const html=new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:raw.slice(0,12)},ck,raw.slice(12)));
-    if($('nho').checked){try{localStorage.setItem(S,ma)}catch(e){}}
+    ls.s(SE,em);if($('nho').checked)ls.s(S,ma);else ls.r(S);
     document.open();document.write(html);document.close();return true}
-  catch(e){m.style.color='';m.textContent='Không mở được bài học. Bạn tải lại trang thử nhé.';b.disabled=false;return false}
+  catch(e){return bad('Không mở được bài học. Bạn tải lại trang thử nhé.')}
 }
-$('f').onsubmit=e=>{e.preventDefault();const ma=$('ma').value.trim().toUpperCase();if(ma)open_(ma)};
-let saved=null;try{saved=localStorage.getItem(S)}catch(e){}
-if(saved){$('ma').value=saved;open_(saved)}
+$('f').onsubmit=e=>{e.preventDefault();const ma=$('ma').value.trim().toUpperCase(),em=$('em').value.trim().toLowerCase();if(ma&&em)open_(ma,em)};
+const sm=ls.g(S),se=ls.g(SE);if(se)$('em').value=se;
+if(sm&&se){$('ma').value=sm;open_(sm,se)}
 </script></body></html>
